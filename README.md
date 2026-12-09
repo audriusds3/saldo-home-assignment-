@@ -1,18 +1,18 @@
 # Currency rate widget: automated tests
 
 Every time a developer changes the [historical currency rate widget](https://www.xe.com/currencytables/), these
-tests open the widget in a real browser, use it the way a customer would, and check that the rates shown are right.
+tests open the widget in a real browser, use it the way a customer would, and check what it shows against the facts the team knows for certain.
 If something is wrong, the result says which check failed and what was on screen at that moment.
 
-They replace the manual rate check that used to happen before each release. A full round takes under a minute.
+They automate the core of the manual check that used to happen before each release. They verify one known day (two rates) and that the controls drive the table; they do not verify every rate. A full round takes under a minute.
 
 > Engineers: setup, commands and code structure are in [For engineers](#for-engineers), at the bottom.
 
 ## Current status
 
-**Passing**, with one caveat: the tests visit a live website that we do not own.
+On 2026-12-09 all four tests passed on the author's machine. There is no automatic run yet, and the tests visit a live website that we do not own.
 
-- Run once at a time, a full round of four tests takes under a minute. In five rounds spaced two minutes apart, all 20 test runs passed.
+- Run once at a time, a full round of four tests takes under a minute. In five rounds spaced two minutes apart, all 20 test runs passed (measured before the last change to test 2).
 - Run ten rounds back to back (40 runs in four minutes), only 24 passed (60%). Most failures were the website refusing the test browser, which the result labels "ENVIRONMENT PROBLEM". So run the tests when needed, not in a tight loop.
 - Not yet proven: the automatic run after every change (it needs the code on GitHub first) and the published report link. Once those exist, the link to the latest report goes here.
 
@@ -45,13 +45,13 @@ A failure that says **ENVIRONMENT PROBLEM, NOT A WIDGET DEFECT** means the websi
 | Left out | Why |
 |---|---|
 | **Choosing today's date** | The widget shows nothing sensible for today until that day's rates exist. Rates appear to be published once a day (every table is stamped 17:00 UTC; I could not confirm the publication time), yet the calendar already offers today. So what the widget shows depends on the time of day the test runs. A test would then pass or fail with the clock, not with the widget, and a test nobody can trust is worse than none. Test 4 covers the "no rates for this date" behaviour on a date that never changes. Worth adding if the team can control which date and data the widget sees. What the widget should do here is an open question for the product team (Q-3 in the bug list). |
-| **Cross-checking the whole table** (the EUR and USD tables agree for all 178 currencies) | I built this and confirmed that it works: the two tables agree to 15 decimal places, and it fails when a rate is changed by even 0.01%. I dropped it for value. Both tables come from the same stored rates, so it can only catch faults in how the widget converts between currencies. A rate that is wrong in the data itself would pass. Switching currency is already tested on a real row in test 3. It also needs two page loads, and the website blocks bursts of automated visits. It is the first thing to add back if a fifth test is allowed or a conversion fault ever slips through. |
+| **Cross-checking the whole table** (the EUR and USD tables agree for all 178 currencies) | I built this and confirmed with a throw-away script (not kept in this repository) that the two tables agree to about 15 decimal places on two different days, and that the check fails when a rate is changed by 0.01%. I dropped it for value. Both tables come from the same stored rates, so it can only catch faults in how the widget converts between currencies. A rate that is wrong in the data itself would pass. Switching currency is already tested on a real row in test 3. It also needs two page loads, and the website blocks bursts of automated visits. It is the first thing to add back if a fifth test is allowed or a conversion fault ever slips through. |
 | **Broken or unusual web links** | Real problems (see the bug list), but the customer sees "Page not found", which is annoying and not misleading. First candidate for a fifth test. |
 | **Other browsers and phones** | Only Chrome on a computer. The rates come from the same data on every device, so the four tests give more value than repeating one test on four browsers. The calendar is the part most likely to differ and the next thing to cover. |
-| **Every currency and every date** | One known day plus consistency checks covers the logic. More dates need more known-correct rates, which only the business can supply. |
+| **Every currency and every date** | One known day covers the main flow. More dates, and a real check that other rates are correct, need more known-correct rates, which only the business can supply. |
 | **Sorting the table** | A convenience feature; if it breaks, rates are not wrong. |
 | **Appearance, accessibility, speed** | Valuable, but they answer different questions from "are the rates right?". |
-| **A second, independent source of rates** | We only have one fact we are sure of. Test 3 checks one table against another instead. |
+| **A second, independent source of rates** | We only have one fact we are sure of. Tests 2 and 3 check it from both sides, in the EUR table and in the USD table, but nothing checks other rates. |
 | **Testing against fake data instead of the live website** | The tests use the real website, so they can fail for reasons the team does not control, such as an outage or the site blocking test visits. In a real team these tests would run against a test version of the widget with fixed data, which would make them steadier and faster. |
 
 ## Problems found in the widget
