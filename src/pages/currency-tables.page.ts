@@ -58,12 +58,7 @@ export class CurrencyTablesPage {
     const response = await this.page.goto(path);
 
     // xe.com answers 403 to bursts of automated traffic. Say so, instead of failing later on a missing element.
-    if (response?.status() === 403) {
-      throw new Error(
-        `ENVIRONMENT PROBLEM, NOT A WIDGET DEFECT: the site blocked the automated browser (HTTP 403) on ${path}. ` +
-          'Wait a few minutes and run again; see "When a test fails" in README.md.',
-      );
-    }
+    if (response?.status() === 403) throw new Error(blockedBySiteMessage(path));
   }
 
   /** Picks a base currency by typing its code into the Currency field. */
@@ -110,4 +105,12 @@ export class CurrencyTablesPage {
   private row(code: string): Locator {
     return this.tableRows.filter({ has: this.page.getByRole('rowheader', { name: code, exact: true }) });
   }
+}
+
+/** Said whenever the site refuses the test browser, so nobody hunts for a widget defect that is not there. */
+export function blockedBySiteMessage(where: string): string {
+  return (
+    `ENVIRONMENT PROBLEM, NOT A WIDGET DEFECT: the site blocked the automated browser (HTTP 403) on ${where}. ` +
+    'Wait a few minutes and run again; see "When a test fails" in README.md.'
+  );
 }

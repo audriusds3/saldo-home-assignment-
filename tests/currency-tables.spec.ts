@@ -3,6 +3,9 @@ import { expect, proves, test } from '../src/fixtures';
 
 const { base, date, dateOnPage, rates } = KNOWN_DAY;
 
+/** How far apart two numbers are, as a fraction of the second one. */
+const relativeGap = (a: number, b: number) => Math.abs(a - b) / Math.abs(b);
+
 test.describe('Historical currency rate widget', () => {
   test(
     'shows the known EUR rates for 1 February 2023',
@@ -26,7 +29,7 @@ test.describe('Historical currency rate widget', () => {
         await expect(widget.tableDate).toContainText(dateOnPage);
       });
 
-      await test.step('And 1 EUR is worth exactly 1.0918121631244302 USD and 0.8871386636267415 GBP', async () => {
+      await test.step(`And 1 EUR is worth exactly ${rates.USD} USD and ${rates.GBP} GBP`, async () => {
         await expect(widget.rate('USD')).toHaveText(rates.USD);
         await expect(widget.rate('GBP')).toHaveText(rates.GBP);
       });
@@ -34,23 +37,48 @@ test.describe('Historical currency rate widget', () => {
   );
 
   test(
-    'lists every currency once, with rates that agree with each other',
+    'lists every currency once, and the EUR and USD tables agree for all of them',
     proves(
-      'The whole table can be trusted, not only the two rows we know by heart: no currency is missing or ' +
-        'duplicated, and the two rate columns never contradict each other.',
+      'The whole table can be trusted, not only the two rows we know by heart. No currency is missing or ' +
+        'duplicated, and every rate seen from EUR matches the same rate seen from USD, so a wrong, stale or ' +
+        'mis-converted row shows up.',
     ),
     async ({ widget }) => {
-      await widget.goto({ base, date });
-      const table = await widget.readTable();
+      await test.step('Given the EUR table for 2023-02-01 is open', async () => {
+        await widget.goto({ base, date });
+      });
+
+      const euroTable = await test.step('When it is read', async () => {
+        return widget.readTable();
+      });
+
+      await test.step('And the USD table for the same day is opened and read', async () => {
+        await widget.goto({ base: 'USD', date });
+      });
+
+      const dollarTable = await widget.readTable();
 
       // Soft checks: one run reports every broken rule, not just the first.
-      expect.soft(table.length, 'number of currencies').toBeGreaterThanOrEqual(MIN_CURRENCIES);
-      expect.soft(new Set(table.map((row) => row.code)).size, 'currencies listed twice').toBe(table.length);
+      await test.step('Then each table lists at least 150 currencies, none twice', async () => {
+        for (const table of [euroTable, dollarTable]) {
+          expect.soft(table.length, 'number of currencies').toBeGreaterThanOrEqual(MIN_CURRENCIES);
+          expect.soft(new Set(table.map((row) => row.code)).size, 'currencies listed twice').toBe(table.length);
+        }
+      });
 
-      // "Units per EUR" × "EUR per unit" must come to 1.
-      for (const row of table) {
-        expect.soft(Number(row.rate) * Number(row.inverseRate), `${row.code}: rate × inverse rate`).toBeCloseTo(1, 9);
-      }
+      await test.step('And both tables list the same currencies', async () => {
+        const codes = (table: typeof euroTable) => table.map((row) => row.code).sort();
+        expect.soft(codes(dollarTable)).toEqual(codes(euroTable));
+      });
+
+      await test.step('And for every currency, its USD-table rate equals its EUR-table rate divided by the EUR-table USD rate', async () => {
+        const dollarRate = new Map(dollarTable.map((row) => [row.code, Number(row.rate)]));
+        const dollarsPerEuro = Number(euroTable.find((row) => row.code === 'USD')?.rate);
+        for (const row of euroTable) {
+          const expected = Number(row.rate) / dollarsPerEuro;
+          expect.soft(relativeGap(expected, dollarRate.get(row.code) ?? NaN), `${row.code}: gap between the two tables`).toBeLessThan(1e-9);
+        }
+      });
     },
   );
 
@@ -61,7 +89,9 @@ test.describe('Historical currency rate widget', () => {
         'ignoring a choice, or showing rates for a different currency or day than the one on screen.',
     ),
     async ({ widget, page }) => {
-      await widget.goto({ base, date });
+      await test.step('Given the EUR table for 2023-02-01 is open', async () => {
+        await widget.goto({ base, date });
+      });
 
       await test.step('When the user switches the currency to USD and confirms', async () => {
         await widget.chooseCurrency('USD');
@@ -74,7 +104,7 @@ test.describe('Historical currency rate widget', () => {
         await expect(page).toHaveURL(/from=USD&date=2023-02-01/);
       });
 
-      await test.step('And it agrees with the EUR table: 1 EUR costs 1.0918121631244302 USD', async () => {
+      await test.step(`And it agrees with the EUR table: 1 EUR costs ${rates.USD} USD`, async () => {
         await expect(widget.inverseRate('EUR')).toHaveText(rates.USD);
       });
 
@@ -90,7 +120,8 @@ test.describe('Historical currency rate widget', () => {
         await expect(page).toHaveURL(/from=USD&date=2023-02-02/);
       });
 
-      await test.step('And the EUR rate is no longer the one from 1 February', async () => {
+      await test.step('And the EUR rate is a proper number that is no longer the one from 1 February', async () => {
+        await expect(widget.rate('EUR')).toHaveText(/^\d+\.\d+$/);
         await expect(widget.rate('EUR')).not.toHaveText(euroRateOnFirstDay);
       });
     },
@@ -103,8 +134,10 @@ test.describe('Historical currency rate widget', () => {
         'and the rates of the previously viewed day do not stay on screen pretending to be the answer.',
     ),
     async ({ widget }) => {
-      await widget.goto({ base, date });
-      await expect(widget.tableHeading).toBeVisible();
+      await test.step('Given the EUR table for 2023-02-01 is open, with rates on screen', async () => {
+        await widget.goto({ base, date });
+        await expect(widget.tableHeading).toBeVisible();
+      });
 
       await test.step('When the user changes the date to 1998-12-31 and confirms', async () => {
         await widget.chooseDate(DAY_BEFORE_THE_EURO);

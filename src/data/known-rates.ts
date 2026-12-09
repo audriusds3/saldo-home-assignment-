@@ -22,7 +22,10 @@ export const NEXT_DAY = {
   dateOnPage: 'Feb 2, 2023',
 } as const;
 
-/** Selectable in the calendar, but EUR has no rates yet: the euro was introduced on 1999-01-01. */
+/**
+ * Selectable in the calendar, but EUR has no rates yet: the euro was introduced on 1999-01-01.
+ * If the data vendor ever backfills pre-euro days, pick another day without data.
+ */
 export const DAY_BEFORE_THE_EURO = '1998-12-31';
 
 /** The table for the known day lists 178 currencies; far fewer means rows went missing. */

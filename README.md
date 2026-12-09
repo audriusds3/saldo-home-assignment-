@@ -1,25 +1,73 @@
-# Currency rate widget — automated tests
+# Currency rate widget: automated tests
 
-Automated checks for the historical currency rate widget at [xe.com/currencytables](https://www.xe.com/currencytables/).
-They run after every change and answer two questions: **does the widget still work, and if not, what broke?**
+Every time a developer changes the [historical currency rate widget](https://www.xe.com/currencytables/), these
+tests open the widget in a real browser, use it the way a customer would, and check that the rates shown are right.
+If something is wrong, the result says which check failed and what was on screen at that moment.
 
-- Four scenarios, about 30 seconds in total.
-- Every scenario is written as plain-language steps. The same steps appear in the report, so you can follow a test without reading code.
-- Defects found while building this are listed in [BUGS.md](BUGS.md).
+They replace the manual rate check that used to happen before each release. A full round takes under a minute.
 
-## What is tested
+> Engineers: setup, commands and code structure are in [For engineers](#for-engineers), at the bottom.
 
-| # | Scenario (as named in the report) | What the test does | What it proves |
+## Current status
+
+**Passing**, with one caveat: the tests visit a live website that we do not own.
+
+- Run once at a time, a full round of four tests takes under a minute. In five rounds spaced two minutes apart, all 20 test runs passed.
+- Run ten rounds back to back (40 runs in four minutes), only 24 passed (60%). Most failures were the website refusing the test browser, which the result labels "ENVIRONMENT PROBLEM". So run the tests when needed, not in a tight loop.
+- Not yet proven: the automatic run after every change (it needs the code on GitHub first) and the published report link. Once those exist, the link to the latest report goes here.
+
+## What is checked
+
+There is room for four tests. Each one is named after what it proves.
+
+| # | Test | What it does | Why it matters |
 |---|---|---|---|
-| 1 | **shows the known EUR rates for 1 February 2023** | Opens the widget, chooses EUR and 2023-02-01, presses Confirm. Checks that USD shows exactly `1.0918121631244302` and GBP exactly `0.8871386636267415`. | A user who picks a currency and a date sees the correct rates, to the last digit. This replaces the manual pre-release check. |
-| 2 | **lists every currency once, with rates that agree with each other** | Opens the same table and checks it has enough currencies, none twice, and that in every row the two rate columns are each other's inverse. | The whole table can be trusted, not just the two rows we know by heart. |
-| 3 | **switching the currency and the date shows the table for the new choice** | From the EUR table, switches to USD, then to 2023-02-02. After each switch, checks the heading, the date stamp and the link; also that the USD table agrees with the EUR one, and that the EUR rate changes with the date. | The table on screen is the one the user asked for, not another currency or day. |
-| 4 | **says so when a date has no rates, and clears the previous table** | From a table with rates, asks for EUR on 1998-12-31 (the euro did not exist yet). Checks that a message appears and the old rates disappear. | When there is nothing to show, the user is told so and is not left looking at another day's rates. |
+| 1 | **shows the known EUR rates for 1 February 2023** | Chooses Euro and 1 February 2023 and presses Confirm. Checks that 1 EUR is worth exactly 1.0918121631244302 US dollars and 0.8871386636267415 British pounds, to the last digit. | These are the two rates the team knows for certain. If this fails, the widget is showing wrong numbers. |
+| 2 | **lists every currency once, and the EUR and USD tables agree for all of them** | Opens the Euro table and the US dollar table for the same day. Checks that each lists all its currencies once, that both list the same ones, and that every rate agrees between them. For example, if 1 EUR buys 1.09 USD and 0.89 GBP, then 1 USD must buy about 0.81 GBP. | The team knows two rates by heart. This extends trust to every other row without needing to know them: a wrong, stale or badly converted row makes the two tables disagree. |
+| 3 | **switching the currency and the date shows the table for the new choice** | Starts on the Euro table, switches to US dollars, then moves the date to 2 February 2023. After each change, checks that the title, the date shown on the table and the page address all match the choice, that the dollar table agrees with the euro table, and that the rate has moved with the date. | The worst thing a rates widget can do is show believable numbers for the wrong currency or day. |
+| 4 | **says so when a date has no rates, and clears the previous table** | Starting from a table with rates, asks for the euro on 31 December 1998, before the euro existed. Checks that a message says rates are not available and that the old rates are gone. | When there is nothing to show, the customer must be told, and must not be left looking at another day's numbers. |
 
-Why these four: 1 is the fact we know; 2 extends that trust to every row; 3 and 4 guard against the worst thing a
-rates widget can do, which is to show plausible numbers for the wrong currency or day.
+## How to read a result
 
-## Running the tests
+Open the report (the link is in "Current status"). Each test appears as a short list of sentences:
+
+- **Given** is where the test starts, **When** is what the customer does, and **Then / And** are the things that must be true afterwards.
+- A green tick means that sentence held. If a test fails, the **first red sentence** is where it broke. Click it to see what was expected and what the widget actually showed. A screenshot of the page at that moment is attached.
+- Each test also carries a note, "What this proves", in plain words.
+- Ignore "Before Hooks", "After Hooks" and the file names on the right; they are for engineers.
+
+![What a passing test looks like in the report](docs/report-example.png)
+
+A failure that says **ENVIRONMENT PROBLEM, NOT A WIDGET DEFECT** means the website itself refused the test browser (it blocks bursts of automated visits). It says nothing about the widget. Run the tests again a few minutes later.
+
+## What was deliberately left out, and why
+
+| Left out | Why |
+|---|---|
+| **Choosing today's date** | The widget shows nothing sensible for today until that day's rates exist. Rates appear to be published once a day (every table is stamped 17:00 UTC; I could not confirm the publication time), yet the calendar already offers today. So what the widget shows depends on the time of day the test runs. A test would then pass or fail with the clock, not with the widget, and a test nobody can trust is worse than none. Test 4 covers the "no rates for this date" behaviour on a date that never changes. Worth adding if the team can control which date and data the widget sees. What the widget should do here is an open question for the product team (Q-3 in the bug list). |
+| **Broken or unusual web links** | Real problems (see the bug list), but the customer sees "Page not found", which is annoying and not misleading. First candidate for a fifth test. |
+| **Other browsers and phones** | Only Chrome on a computer. The rates come from the same data on every device, so the four tests give more value than repeating one test on four browsers. The calendar is the part most likely to differ and the next thing to cover. |
+| **Every currency and every date** | One known day plus consistency checks covers the logic. More dates need more known-correct rates, which only the business can supply. |
+| **Sorting the table** | A convenience feature; if it breaks, rates are not wrong. |
+| **Appearance, accessibility, speed** | Valuable, but they answer different questions from "are the rates right?". |
+| **A second, independent source of rates** | We only have one fact we are sure of. Tests 2 and 3 check the table against itself instead. |
+| **Testing against fake data instead of the live website** | The tests use the real website, so they can fail for reasons the team does not control, such as an outage or the site blocking test visits. In a real team these tests would run against a test version of the widget with fixed data, which would make them steadier and faster. |
+
+## Problems found in the widget
+
+While exploring the widget I found several problems and a couple of questions for the product team. They are
+described, with how to see each one, in [BUGS.md](BUGS.md). None of them is covered by the four tests: the tests are
+there to guard what must never break, and the list is there to be prioritised.
+
+---
+
+## For engineers
+
+The sections above are for everyone. This one is for people who run or change the tests.
+
+Stack: [Playwright](https://playwright.dev) with TypeScript, Chromium, one test at a time.
+
+### Running the tests
 
 You need [Node.js](https://nodejs.org) 22 or newer (CI uses 22; developed on 26). Versions are pinned by `package-lock.json`.
 
@@ -27,92 +75,78 @@ You need [Node.js](https://nodejs.org) 22 or newer (CI uses 22; developed on 26)
 npm ci                              # install, once
 npx playwright install chromium     # download the browser, once
 npm test                            # run the four scenarios
-npm run report                      # open the report in your browser
+npm run report                      # open the HTML report
 ```
-
-Other useful commands:
 
 | Command | Use |
 |---|---|
+| `npm run check` | Type-check and lint. Lint forbids fixed waits, conditions inside tests and other habits that make tests flaky or hard to read |
 | `npm run test:headed` | Watch the browser while the tests run |
 | `npm run test:ui` | Step through a test interactively, with time travel |
 | `npx playwright test -g "known EUR rates"` | Run one scenario |
 | `BASE_URL=https://staging.example.com npm test` | Run against another environment |
 
-### After every change
+### After every change (CI)
 
-[.github/workflows/tests.yml](.github/workflows/tests.yml) runs the tests on every push and pull request, on
-demand, and every morning at 06:00 UTC. The report is attached to each run under **Artifacts → playwright-report**.
+[.github/workflows/tests.yml](.github/workflows/tests.yml) runs type-check, lint and the tests on every push and pull
+request, on demand, and every morning at 06:00 UTC. The HTML report is attached to each run under
+**Artifacts → playwright-report**, and published to GitHub Pages from the main branch so non-technical colleagues can open it.
+Never two rounds at once: the site blocks bursts of automated traffic.
 
-## Reading the report
+### When a test fails
 
-Each scenario shows its steps, worded as Given / When / Then, and a "What this proves" note. A green tick next to a step means that
-check passed. In a failed scenario the first red step is where it broke; open it to see what was expected and
-what the widget showed.
-
-## When a test fails
-
-1. **Read the red step and its message.** Messages are written to be read on their own, for example
-   under the step "And 1 EUR is worth exactly 1.0918121631244302 USD": `Expected: "1.0918121631244302"  Received: "1.09"`.
-2. **Look at the screenshot** attached to the test. It shows the page at the moment of failure.
-3. **Open the trace** (the "Traces" section of the failed test) to replay the test step by step, with the page as it looked at each one.
-
-What each failure usually means:
+1. **Read the red step and its message.** Messages stand on their own, for example, under the step
+   "And 1 EUR is worth exactly 1.0918121631244302 USD and 0.8871386636267415 GBP": `Expected: "1.0918121631244302"  Received: "1.09"`.
+2. **Look at the screenshot** attached to the test: the page at the moment of failure.
+3. **Open the trace** to replay the test step by step, with the page as it looked at each one.
 
 | Failing scenario | Likely meaning |
 |---|---|
 | 1 only | The rates shown are wrong, or rounded differently |
-| 2 only | A row is missing, duplicated, empty or contradicts itself; the message lists the rows |
+| 2 only | A currency is missing or duplicated, or its rate differs between the EUR and USD tables; the message names the currency |
 | 3 | The currency or date controls no longer drive the table |
 | 4 | The "no rates" message is gone, or old rates stay on screen |
 | All four at the first step | The page did not load: see below |
 
-**"ENVIRONMENT PROBLEM, NOT A WIDGET DEFECT ... HTTP 403"** means xe.com's bot protection refused the test
-browser. It happens when the site is hit too often in a short time. Wait a few minutes and run again. To keep this
-rare the tests run one at a time, and CI never runs two rounds at once. We do not try to disguise the test browser.
+**"ENVIRONMENT PROBLEM, NOT A WIDGET DEFECT ... HTTP 403"** means xe.com's bot protection refused the test browser.
+It happens when the site is hit too often in a short time. Wait a few minutes and run again. We do not try to disguise
+the test browser. GitHub's shared runners may be blocked more often than a developer's machine; if so, the answer is a
+self-hosted runner or a test environment, not a weaker test.
 
-GitHub's shared runners may be blocked by the site more often than a developer's machine. If that happens, the run fails with the same "ENVIRONMENT PROBLEM" message; the answer is a self-hosted runner or a test environment, not a weaker test.
+In CI a failed test is retried once. A test that passes on the retry is reported as **flaky**, not passed, so it stays visible.
 
-In CI a failed test is retried once. A test that passes on the retry is reported as **flaky**, not as passed, so it stays visible.
-
-## How the code is organised
+### How the code is organised
 
 ```
 tests/currency-tables.spec.ts       the four scenarios: steps and checks only, no selectors, no logic
-src/fixtures.ts                     hands every test a ready-to-use widget; handles the cookie banner
+src/fixtures.ts                     hands every test a ready-to-use widget; handles the cookie banner and 403 reporting
 src/pages/currency-tables.page.ts   how to operate the widget: pick a currency, pick a date, read the table
-src/data/known-rates.ts             the facts: known rates, dates, known issues
+src/data/known-rates.ts             the facts: known rates, dates
 playwright.config.ts                timeouts, retries, reporting
-BUGS.md                             defects found in the widget
+eslint.config.mjs                   lint rules
 ```
 
 Common changes:
 
 - **Add or change a known rate:** edit `KNOWN_DAY.rates` in [src/data/known-rates.ts](src/data/known-rates.ts).
-  To check one more currency, add `CHF: '...'` there and one step to scenario 1.
+  To check one more currency, add `CHF: '...'` there and one line to scenario 1's rates step.
 - **The widget's markup changed:** update the locators in [src/pages/currency-tables.page.ts](src/pages/currency-tables.page.ts). Tests do not contain selectors.
 
 Design choices worth knowing:
 
-- **Rates are compared as text, not numbers.** `1.0918121631244302` has 17 significant digits; comparing as text checks every digit exactly as the user sees it.
-- **Tests drive the real page**, through the same controls a user clicks. Scenario 1 goes through the full form; the others start from a direct link to save time and to prove links work.
-- **No fixed waits.** Every check waits for the page to reach the expected state and fails with what it saw instead.
-- **Tests do not share anything.** Each starts in a fresh browser and can run alone or in any order.
-- **Scenario 2 uses soft checks**, so one run reports every broken rule, not only the first.
+- **Rates are compared as text, not numbers.** `1.0918121631244302` has 17 significant digits; comparing as text checks every digit as the user sees it. Scenario 2 is the one place numbers are used, to compare the EUR and USD tables with a relative tolerance of 1e-9 (the real gap is about 2e-16).
+- **Tests drive the real page**, through the controls a user clicks. Scenario 1 goes through the full form; the others start from a direct link to save time, which also proves links work.
+- **No fixed waits.** Every check waits for the page to reach the expected state and fails with what it saw.
+- **Tests share nothing.** Each starts in a fresh browser and can run alone or in any order.
+- **Scenario 2 uses soft checks**, so one run reports every broken rule, not only the first. Its limit: both tables come from the same stored data, so a rate that is wrong in the data itself (not just in the widget's conversion) passes. Only scenario 1's known rates catch that.
+- **Scenario 4 relies on there being no EUR data before 1999.** If the data vendor ever backfills those days, pick another day without data in `src/data/known-rates.ts`.
+- **Steps are the report.** Each scenario is wrapped in `test.step` blocks worded as Given / When / Then; the HTML report shows them as a readable list.
 
-## What is deliberately left out
-
-There was room for four scenarios. These were considered and left out, in rough order of what I would add next:
+### Left out for technical reasons
 
 | Left out | Why |
 |---|---|
-| **Today's date** | Left out because of the way the widget is made. Rates appear to be published once a day (every table is stamped 17:00 UTC; I could not confirm the publication time), and the calendar offers today's date before then. What the widget shows for today therefore depends on the time the test runs: early in the day there are no rates yet, later there are. A test would pass or fail with the clock, not with the widget, so it could not be relied on. Scenario 4 covers the "no rates for this date" behaviour on a date that never changes. Worth adding once the team can control the date and data the widget sees. |
-| **Broken or unusual links** (BUG-03, BUG-04) | Real defects, but a "Page not found" is at least not misleading. Next candidate for a fifth scenario. |
-| **Other browsers and phones** | Chromium on desktop only. The rates come from the same data everywhere, so the first four scenarios buy more than the same scenario on four browsers. Adding one is three lines in `playwright.config.ts`. |
-| **Every currency and every date** | One known day plus consistency rules covers the logic. More dates need more known-correct rates from the business. |
-| **Sorting the table** | Convenience feature; a failure does not show wrong rates. |
-| **Checking rates against an independent source** | We only have one known fact. Scenario 2 and 3 check the table against itself instead. |
-| **Linting and formatting** | Not set up for four scenarios and one author; add ESLint with the Playwright plugin and Prettier when a second person contributes. |
-| **Visual appearance, accessibility, speed** | Valuable, but they answer different questions than "are the rates right". |
-| **Tests below the user interface (API)** | In a real team these would be the faster and steadier layer. We do not own xe.com's API, so everything here goes through the page. |
-| **Fake data instead of the live site** | The tests use the live site, so they can fail for reasons outside the team's control (outage, bot protection). In a real team I would run them against a test environment with fixed data. |
+| **Automatic formatting** | Lint is set up; a formatter (Prettier) is not, since there is one author. Add it when a second person contributes. |
+| **Tests below the user interface (API)** | In a real team these would be the faster, steadier layer. We do not own xe.com's API, so everything goes through the page. |
+| **Cross-browser** | Chromium only. Adding Firefox or WebKit is three lines in `playwright.config.ts`. |
+| **Test environment with fixed data** | The tests use the live site and can fail for reasons outside the team's control. In a real team they would run against an environment with fixed data. |
