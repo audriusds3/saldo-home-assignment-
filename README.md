@@ -93,7 +93,7 @@ npm run report                      # open the HTML report
 ### After every change (CI)
 
 [.github/workflows/tests.yml](.github/workflows/tests.yml) runs type-check and lint (one job) and the tests (another job, so a lint mistake never hides the test result) on every push and pull
-request, on demand, and every morning at 06:00 UTC. The HTML report is attached to each run under
+request, on demand, and every morning at 08:00 UTC. The HTML report is attached to each run under
 **Artifacts → playwright-report**, and published to GitHub Pages from the main branch so non-technical colleagues can open it.
 Never two rounds at once: the site blocks bursts of automated traffic.
 

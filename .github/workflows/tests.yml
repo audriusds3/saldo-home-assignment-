@@ -5,8 +5,8 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    # Every morning at 06:00 UTC: catches breakage that arrives without a code change.
-    - cron: '0 6 * * *'
+    # Every morning at 08:00 UTC: catches breakage that arrives without a code change.
+    - cron: '0 8 * * *'
 
 # Never run two rounds at once: the site blocks bursts of automated traffic.
 concurrency:
