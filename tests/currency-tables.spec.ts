@@ -1,7 +1,7 @@
-import { DAY_BEFORE_THE_EURO, KNOWN_DAY, MIN_CURRENCIES, NEXT_DAY } from '../src/data/known-rates';
+import { DAY_BEFORE_THE_EURO, KNOWN_DAY, MIN_CURRENCIES, NEXT_DAY, dateOnPage } from '../src/data/known-rates';
 import { expect, proves, test } from '../src/fixtures';
 
-const { base, date, dateOnPage, rates } = KNOWN_DAY;
+const { base, date, rates } = KNOWN_DAY;
 
 test.describe('Historical currency rate widget', () => {
   test(
@@ -23,7 +23,7 @@ test.describe('Historical currency rate widget', () => {
 
       await test.step('Then the table is for EUR on 1 February 2023', async () => {
         await expect(widget.tableHeading).toContainText(base);
-        await expect(widget.tableDate).toContainText(dateOnPage);
+        await expect(widget.tableDate).toContainText(dateOnPage(date));
       });
 
       await test.step(`And 1 EUR is worth exactly ${rates.USD} USD and ${rates.GBP} GBP`, async () => {
@@ -51,7 +51,7 @@ test.describe('Historical currency rate widget', () => {
 
       await test.step('And the table is for USD on 1 February 2023', async () => {
         await expect(widget.tableHeading).toContainText('USD');
-        await expect(widget.tableDate).toContainText(dateOnPage);
+        await expect(widget.tableDate).toContainText(dateOnPage(date));
       });
 
       await test.step(`And it agrees with the known rate: 1 EUR costs ${rates.USD} USD`, async () => {
@@ -82,7 +82,7 @@ test.describe('Historical currency rate widget', () => {
 
       await test.step('Then the table, and the link to it, are for USD on the same day', async () => {
         await expect(widget.tableHeading).toContainText('USD');
-        await expect(widget.tableDate).toContainText(dateOnPage);
+        await expect(widget.tableDate).toContainText(dateOnPage(date));
         await expect(page).toHaveURL(/from=USD&date=2023-02-01/);
       });
 
@@ -98,7 +98,7 @@ test.describe('Historical currency rate widget', () => {
       });
 
       await test.step('Then the table, and the link to it, are for USD on 2 February 2023', async () => {
-        await expect(widget.tableDate).toContainText(NEXT_DAY.dateOnPage);
+        await expect(widget.tableDate).toContainText(dateOnPage(NEXT_DAY.date));
         await expect(page).toHaveURL(/from=USD&date=2023-02-02/);
       });
 
@@ -129,6 +129,7 @@ test.describe('Historical currency rate widget', () => {
       await test.step('Then a message says rates are not available, and the old table is gone', async () => {
         await expect(widget.noRatesMessage).toBeVisible();
         await expect(widget.tableHeading).toBeHidden();
+        await expect(widget.tableRows).toHaveCount(0);
       });
     },
   );

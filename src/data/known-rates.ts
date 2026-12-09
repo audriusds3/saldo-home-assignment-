@@ -9,7 +9,6 @@
 export const KNOWN_DAY = {
   base: 'EUR',
   date: '2023-02-01',
-  dateOnPage: 'Feb 1, 2023',
   rates: {
     USD: '1.0918121631244302',
     GBP: '0.8871386636267415',
@@ -19,7 +18,6 @@ export const KNOWN_DAY = {
 /** The day after, to prove that changing the date changes the rates. */
 export const NEXT_DAY = {
   date: '2023-02-02',
-  dateOnPage: 'Feb 2, 2023',
 } as const;
 
 /**
@@ -30,3 +28,13 @@ export const DAY_BEFORE_THE_EURO = '1998-12-31';
 
 /** The table for the known day lists 178 currencies; far fewer means rows went missing. */
 export const MIN_CURRENCIES = 150;
+
+/** "2023-02-01" -> "Feb 1, 2023": how the widget prints the day above the table. */
+export function dateOnPage(isoDate: string): string {
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}

@@ -17,6 +17,19 @@ permissions:
   contents: read
 
 jobs:
+  # Fast checks that need no network: a mistake here is reported on its own and never hides the test result.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check   # type-check and lint
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -28,7 +41,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run check   # type-check and lint
       - run: npm test
       - name: Keep the report (steps, screenshots, recordings)
         if: always()
