@@ -3,9 +3,6 @@ import { expect, proves, test } from '../src/fixtures';
 
 const { base, date, dateOnPage, rates } = KNOWN_DAY;
 
-/** How far apart two numbers are, as a fraction of the second one. */
-const relativeGap = (a: number, b: number) => Math.abs(a - b) / Math.abs(b);
-
 test.describe('Historical currency rate widget', () => {
   test(
     'shows the known EUR rates for 1 February 2023',
@@ -37,47 +34,32 @@ test.describe('Historical currency rate widget', () => {
   );
 
   test(
-    'lists every currency once, and the EUR and USD tables agree for all of them',
+    'a shared link opens the table it describes',
     proves(
-      'The whole table can be trusted, not only the two rows we know by heart. No currency is missing or ' +
-        'duplicated, and every rate seen from EUR matches the same rate seen from USD, so a wrong, stale or ' +
-        'mis-converted row shows up.',
+      'Customers arrive through shared links and bookmarks, not only through the form. The link must open ' +
+        'the right table, and the form must show the same currency and date as the table below it.',
     ),
     async ({ widget }) => {
-      await test.step('Given the EUR table for 2023-02-01 is open', async () => {
-        await widget.goto({ base, date });
-      });
-
-      const euroTable = await test.step('When it is read', async () => {
-        return widget.readTable();
-      });
-
-      await test.step('And the USD table for the same day is opened and read', async () => {
+      await test.step('When the customer opens the link for USD on 2023-02-01', async () => {
         await widget.goto({ base: 'USD', date });
       });
 
-      const dollarTable = await widget.readTable();
-
-      // Soft checks: one run reports every broken rule, not just the first.
-      await test.step('Then each table lists at least 150 currencies, none twice', async () => {
-        for (const table of [euroTable, dollarTable]) {
-          expect.soft(table.length, 'number of currencies').toBeGreaterThanOrEqual(MIN_CURRENCIES);
-          expect.soft(new Set(table.map((row) => row.code)).size, 'currencies listed twice').toBe(table.length);
-        }
+      await test.step('Then the form already shows USD and 2023-02-01', async () => {
+        await expect(widget.currencyField).toContainText('USD');
+        await expect(widget.dateField).toHaveText(date);
       });
 
-      await test.step('And both tables list the same currencies', async () => {
-        const codes = (table: typeof euroTable) => table.map((row) => row.code).sort();
-        expect.soft(codes(dollarTable)).toEqual(codes(euroTable));
+      await test.step('And the table is for USD on 1 February 2023', async () => {
+        await expect(widget.tableHeading).toContainText('USD');
+        await expect(widget.tableDate).toContainText(dateOnPage);
       });
 
-      await test.step('And for every currency, its USD-table rate equals its EUR-table rate divided by the EUR-table USD rate', async () => {
-        const dollarRate = new Map(dollarTable.map((row) => [row.code, Number(row.rate)]));
-        const dollarsPerEuro = Number(euroTable.find((row) => row.code === 'USD')?.rate);
-        for (const row of euroTable) {
-          const expected = Number(row.rate) / dollarsPerEuro;
-          expect.soft(relativeGap(expected, dollarRate.get(row.code) ?? NaN), `${row.code}: gap between the two tables`).toBeLessThan(1e-9);
-        }
+      await test.step(`And it agrees with the known rate: 1 EUR costs ${rates.USD} USD`, async () => {
+        await expect(widget.inverseRate('EUR')).toHaveText(rates.USD);
+      });
+
+      await test.step(`And the table is complete: at least ${MIN_CURRENCIES} currencies`, async () => {
+        await expect.poll(() => widget.tableRows.count()).toBeGreaterThanOrEqual(MIN_CURRENCIES);
       });
     },
   );
