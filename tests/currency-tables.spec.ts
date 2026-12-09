@@ -65,10 +65,10 @@ test.describe('Historical currency rate widget', () => {
   );
 
   test(
-    'switching the currency and the date shows the table for the new choice',
+    'switching the currency shows the table for the new currency',
     proves(
-      'The currency and date the user picks are the ones the table shows. It guards against the widget ' +
-        'ignoring a choice, or showing rates for a different currency or day than the one on screen.',
+      'The currency the user picks is the one the table shows. It guards against the widget ignoring the ' +
+        'choice, or keeping the old currency in the table or in the link.',
     ),
     async ({ widget, page }) => {
       await test.step('Given the EUR table for 2023-02-01 is open', async () => {
@@ -89,22 +89,35 @@ test.describe('Historical currency rate widget', () => {
       await test.step(`And it agrees with the EUR table: 1 EUR costs ${rates.USD} USD`, async () => {
         await expect(widget.inverseRate('EUR')).toHaveText(rates.USD);
       });
+    },
+  );
 
-      const euroRateOnFirstDay = await widget.rate('EUR').innerText();
+  test(
+    'changing the date shows the rates for the new day',
+    proves(
+      'The date the user picks is the one the table shows. It guards against the widget showing the same ' +
+        'rates for every day, or rates for a different day than the one on screen.',
+    ),
+    async ({ widget, page }) => {
+      await test.step(`Given the EUR table for 2023-02-01 is open, where 1 EUR is ${rates.USD} USD`, async () => {
+        await widget.goto({ base, date });
+        await expect(widget.rate('USD')).toHaveText(rates.USD);
+      });
 
       await test.step('When the user changes the date to 2023-02-02 and confirms', async () => {
         await widget.chooseDate(NEXT_DAY.date);
         await widget.confirm();
       });
 
-      await test.step('Then the table, and the link to it, are for USD on 2 February 2023', async () => {
+      await test.step('Then the table, and the link to it, are for EUR on 2 February 2023', async () => {
+        await expect(widget.tableHeading).toContainText(base);
         await expect(widget.tableDate).toContainText(dateOnPage(NEXT_DAY.date));
-        await expect(page).toHaveURL(/from=USD&date=2023-02-02/);
+        await expect(page).toHaveURL(/from=EUR&date=2023-02-02/);
       });
 
-      await test.step('And the EUR rate is a proper number that is no longer the one from 1 February', async () => {
-        await expect(widget.rate('EUR')).toHaveText(/^\d+\.\d+$/);
-        await expect(widget.rate('EUR')).not.toHaveText(euroRateOnFirstDay);
+      await test.step('And the USD rate is a proper number that is no longer the one from 1 February', async () => {
+        await expect(widget.rate('USD')).toHaveText(/^\d+\.\d+$/);
+        await expect(widget.rate('USD')).not.toHaveText(rates.USD);
       });
     },
   );

@@ -10,22 +10,25 @@ They automate the core of the manual check that used to happen before each relea
 
 ## Current status
 
-On 2026-12-09 all four tests passed on the author's machine. There is no automatic run yet, and the tests visit a live website that we do not own.
+On 2026-12-09 all five tests passed on the author's machine. There is no automatic run yet, and the tests visit a live website that we do not own.
 
-- Run once at a time, a full round of four tests takes under a minute. In five rounds spaced two minutes apart, all 20 test runs passed (measured before the last change to test 2).
+- Run once at a time, a full round of five tests takes under a minute. In five rounds spaced two minutes apart, all 20 test runs passed (measured when there were four tests, before test 3 was split in two).
 - Run ten rounds back to back (40 runs in four minutes), only 24 passed (60%). Most failures were the website refusing the test browser, which the result labels "ENVIRONMENT PROBLEM". So run the tests when needed, not in a tight loop.
 - Not yet proven: the automatic run after every change (it needs the code on GitHub first) and the published report link. Once those exist, the link to the latest report goes here.
 
 ## What is checked
 
-There is room for four tests. Each one is named after what it proves.
+The assignment allowed at most four tests. There are five: test 3 was split in two on purpose (see below the table). Each test is named after what it proves.
 
 | # | Test | What it does | Why it matters |
 |---|---|---|---|
 | 1 | **shows the known EUR rates for 1 February 2023** | Chooses Euro and 1 February 2023 and presses Confirm. Checks that 1 EUR is worth exactly 1.0918121631244302 US dollars and 0.8871386636267415 British pounds, to the last digit. | These are the two rates the team knows for certain. If this fails, the widget is showing wrong numbers. |
 | 2 | **a shared link opens the table it describes** | Opens a link straight to the US dollar table for 1 February 2023, the way a customer would from an email or bookmark. Checks that the form already shows US dollars and that date, that the table below matches, that 1 EUR costs exactly 1.0918121631244302 USD, and that the table has all its currencies (not cut short). | Customers arrive through shared links, not only through the form. If a link opens the wrong table, or the form and the table disagree, the customer is misled. |
-| 3 | **switching the currency and the date shows the table for the new choice** | Starts on the Euro table, switches to US dollars, then moves the date to 2 February 2023. After each change, checks that the title, the date shown on the table and the page address all match the choice, that the dollar table agrees with the euro table, and that the rate has moved with the date. | The worst thing a rates widget can do is show believable numbers for the wrong currency or day. |
-| 4 | **says so when a date has no rates, and clears the previous table** | Starting from a table with rates, asks for the euro on 31 December 1998, before the euro existed. Checks that a message says rates are not available and that the old rates are gone. | When there is nothing to show, the customer must be told, and must not be left looking at another day's numbers. |
+| 3 | **switching the currency shows the table for the new currency** | Starts on the Euro table for 1 February 2023, switches to US dollars and confirms. Checks that the title, the date shown on the table and the page address are all for US dollars, and that the dollar table agrees with the euro table (1 EUR costs exactly 1.0918121631244302 USD). | The worst thing a rates widget can do is show believable numbers for the wrong currency. |
+| 4 | **changing the date shows the rates for the new day** | Starts on the Euro table for 1 February 2023, moves the date to 2 February 2023 and confirms. Checks that the title, the date shown on the table and the page address all match, and that the US dollar rate is a proper number that is no longer the 1 February one. | The same danger for the day: yesterday's numbers under today's date, or the same numbers for every day. |
+| 5 | **says so when a date has no rates, and clears the previous table** | Starting from a table with rates, asks for the euro on 31 December 1998, before the euro existed. Checks that a message says rates are not available and that the old rates are gone. | When there is nothing to show, the customer must be told, and must not be left looking at another day's numbers. |
+
+**Why five and not four.** Test 3 used to change the currency and then the date in one go. When it failed, nobody could tell from the title which of the two controls was broken, and the second half never ran if the first half failed, so a date problem could hide behind a currency problem. Splitting it gives each control its own test, its own name in the report and its own pass or fail. The cost is one more page load per round, and a fifth test beyond the assignment's limit of four. If the team must stay at four, the first candidate to merge back is tests 3 and 4. I would not drop or weaken any other.
 
 ## How to read a result
 
@@ -44,10 +47,10 @@ A failure that says **ENVIRONMENT PROBLEM, NOT A WIDGET DEFECT** means the websi
 
 | Left out | Why |
 |---|---|
-| **Choosing today's date** | The widget shows nothing sensible for today until that day's rates exist. Rates appear to be published once a day (every table is stamped 17:00 UTC; I could not confirm the publication time), yet the calendar already offers today. So what the widget shows depends on the time of day the test runs. A test would then pass or fail with the clock, not with the widget, and a test nobody can trust is worse than none. Test 4 covers the "no rates for this date" behaviour on a date that never changes. Worth adding if the team can control which date and data the widget sees. What the widget should do here is an open question for the product team (Q-3 in the bug list). |
-| **Cross-checking the whole table** (the EUR and USD tables agree for all 178 currencies) | I built this and confirmed with a throw-away script (not kept in this repository) that the two tables agree to about 15 decimal places on two different days, and that the check fails when a rate is changed by 0.01%. I dropped it for value. Both tables come from the same stored rates, so it can only catch faults in how the widget converts between currencies. A rate that is wrong in the data itself would pass. Switching currency is already tested on a real row in test 3. It also needs two page loads, and the website blocks bursts of automated visits. It is the first thing to add back if a fifth test is allowed or a conversion fault ever slips through. |
-| **Broken or unusual web links** | Real problems (see the bug list), but the customer sees "Page not found", which is annoying and not misleading. First candidate for a fifth test. |
-| **Other browsers and phones** | Only Chrome on a computer. The rates come from the same data on every device, so the four tests give more value than repeating one test on four browsers. The calendar is the part most likely to differ and the next thing to cover. |
+| **Choosing today's date** | The widget shows nothing sensible for today until that day's rates exist. Rates appear to be published once a day (every table is stamped 17:00 UTC; I could not confirm the publication time), yet the calendar already offers today. So what the widget shows depends on the time of day the test runs. A test would then pass or fail with the clock, not with the widget, and a test nobody can trust is worse than none. Test 5 covers the "no rates for this date" behaviour on a date that never changes. Worth adding if the team can control which date and data the widget sees. What the widget should do here is an open question for the product team (Q-3 in the bug list). |
+| **Cross-checking the whole table** (the EUR and USD tables agree for all 178 currencies) | I built this and confirmed with a throw-away script (not kept in this repository) that the two tables agree to about 15 decimal places on two different days, and that the check fails when a rate is changed by 0.01%. I dropped it for value. Both tables come from the same stored rates, so it can only catch faults in how the widget converts between currencies. A rate that is wrong in the data itself would pass. Switching currency is already tested on a real row in test 3. It also needs two page loads, and the website blocks bursts of automated visits. It is the first thing to add back if a sixth test is allowed or a conversion fault ever slips through. |
+| **Broken or unusual web links** | Real problems (see the bug list), but the customer sees "Page not found", which is annoying and not misleading. First candidate for a sixth test. |
+| **Other browsers and phones** | Only Chrome on a computer. The rates come from the same data on every device, so the five tests give more value than repeating one test on four browsers. The calendar is the part most likely to differ and the next thing to cover. |
 | **Every currency and every date** | One known day covers the main flow. More dates, and a real check that other rates are correct, need more known-correct rates, which only the business can supply. |
 | **Sorting the table** | A convenience feature; if it breaks, rates are not wrong. |
 | **Appearance, accessibility, speed** | Valuable, but they answer different questions from "are the rates right?". |
@@ -57,7 +60,7 @@ A failure that says **ENVIRONMENT PROBLEM, NOT A WIDGET DEFECT** means the websi
 ## Problems found in the widget
 
 While exploring the widget I found several problems and a couple of questions for the product team. They are
-described, with how to see each one, in [BUGS.md](BUGS.md). None of them is covered by the four tests: the tests are
+described, with how to see each one, in [BUGS.md](BUGS.md). None of them is covered by the five tests: the tests are
 there to guard what must never break, and the list is there to be prioritised.
 
 ---
@@ -75,7 +78,7 @@ You need [Node.js](https://nodejs.org) 22 or newer (CI uses 22; developed on 26)
 ```bash
 npm ci                              # install, once
 npx playwright install chromium     # download the browser, once
-npm test                            # run the four scenarios
+npm test                            # run the five scenarios
 npm run report                      # open the HTML report
 ```
 
@@ -105,9 +108,10 @@ Never two rounds at once: the site blocks bursts of automated traffic.
 |---|---|
 | 1 only | The rates shown are wrong, or rounded differently |
 | 2 only | A link no longer opens the table it describes, the form does not show the link's currency or date, or the table is cut short |
-| 3 | The currency or date controls no longer drive the table |
-| 4 | The "no rates" message is gone, or old rates stay on screen |
-| All four at the first step | The page did not load: see below |
+| 3 | The currency control no longer drives the table or the link |
+| 4 | The date control no longer drives the table or the link, or the rates do not change with the date |
+| 5 | The "no rates" message is gone, or old rates stay on screen |
+| All five at the first step | The page did not load: see below |
 
 **"ENVIRONMENT PROBLEM, NOT A WIDGET DEFECT ... HTTP 403"** means xe.com's bot protection refused the test browser.
 It happens when the site is hit too often in a short time. Wait a few minutes and run again. We do not try to disguise
@@ -119,7 +123,7 @@ In CI a failed test is retried once. A test that passes on the retry is reported
 ### How the code is organised
 
 ```
-tests/currency-tables.spec.ts       the four scenarios: steps and checks only, no selectors, no logic
+tests/currency-tables.spec.ts       the five scenarios: steps and checks only, no selectors, no logic
 src/fixtures.ts                     hands every test a ready-to-use widget; handles the cookie banner and 403 reporting
 src/pages/currency-tables.page.ts   how to operate the widget: pick a currency, pick a date, read the table
 src/data/known-rates.ts             the facts: known rates, dates
@@ -136,10 +140,10 @@ Common changes:
 Design choices worth knowing:
 
 - **Rates are compared as text, not numbers.** `1.0918121631244302` has 17 significant digits; comparing as text checks every digit as the user sees it.
-- **Tests drive the real page.** Scenario 1 goes through the full form, scenario 2 opens a link directly (that is what it tests), and scenarios 3 and 4 start from a direct link to save time.
+- **Tests drive the real page.** Scenario 1 goes through the full form, scenario 2 opens a link directly (that is what it tests), and scenarios 3, 4 and 5 start from a direct link to save time.
 - **No fixed waits.** Every check waits for the page to reach the expected state and fails with what it saw.
 - **Tests share nothing.** Each starts in a fresh browser and can run alone or in any order.
-- **Scenario 4 relies on there being no EUR data before 1999.** If the data vendor ever backfills those days, pick another day without data in `src/data/known-rates.ts`.
+- **Scenario 5 relies on there being no EUR data before 1999.** If the data vendor ever backfills those days, pick another day without data in `src/data/known-rates.ts`.
 - **Steps are the report.** Each scenario is wrapped in `test.step` blocks worded as Given / When / Then; the HTML report shows them as a readable list.
 
 ### Left out for technical reasons

@@ -1,6 +1,6 @@
 # Problems found in the widget
 
-Found by hand while exploring the widget on 2026-12-09, in Chrome on a computer. None is covered by the four
+Found by hand while exploring the widget on 2026-12-09, in Chrome on a computer. None is covered by the five
 automated tests; the tests guard what must never break, and this list is for the team to prioritise.
 
 **How serious:**
